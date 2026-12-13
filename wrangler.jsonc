@@ -1,0 +1,57 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "news",
+	"main": "src/worker.ts",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS",
+		"run_worker_first": true
+	},
+	"ai": {
+		"binding": "AI"
+	},
+	"vars": {
+		"CONTACT_EMAIL": "news@imantas.de",
+		"PUBLIC_ORIGIN": "https://news.imantas.de"
+	},
+	"d1_databases": [
+		{
+      "binding": "DB",
+      "database_name": "news",
+      "database_id": "db889531-85a1-4956-a78d-dcc9708d2fb8",
+    }
+	],
+	"queues": {
+		"producers": [
+			{
+				"binding": "FETCH_QUEUE",
+				"queue": "fetch"
+			},
+			{
+				"binding": "SUMMARY_QUEUE",
+				"queue": "summarize"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "fetch",
+				"max_batch_size": 1,
+				"max_retries": 3,
+				"dead_letter_queue": "fetch-dlq"
+			},
+			{
+				"queue": "summarize",
+				"max_batch_size": 1,
+				"max_retries": 3,
+				"dead_letter_queue": "summarize-dlq"
+			}
+		]
+	},
+	"triggers": {
+		"crons": [
+			"0 5 * * *",
+			"0 17 * * *"
+		]
+	}
+}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="Mein privates deutsches Nachrichtenbriefing">
+  <title>Mein Briefing</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="shell">
+      <p class="eyebrow">Persönlicher Nachrichtenüberblick</p>
+      <h1>Mein Briefing</h1>
+      <div class="toolbar">
+        <label>Datum <input id="date-picker" type="date"></label>
+        <label>Ausgabe
+          <select id="edition-picker">
+            <option value="">Neueste</option>
+            <option value="morgen">Morgen</option>
+            <option value="abend">Abend</option>
+          </select>
+        </label>
+        <button id="latest-button" type="button">Neueste Ausgabe</button>
+      </div>
+      <p id="updated-at" class="muted" aria-live="polite">Lade Briefing…</p>
+    </div>
+  </header>
+
+  <main class="shell">
+    <nav id="tabs" class="tabs" aria-label="Kategorien">
+      <button class="tab active" data-tab="top" type="button">Top-Überblick</button>
+      <button class="tab" data-tab="politik-de" type="button">Politik</button>
+      <button class="tab" data-tab="welt" type="button">Welt</button>
+      <button class="tab" data-tab="wirtschaft" type="button">Wirtschaft</button>
+      <button class="tab" data-tab="basketball" type="button">Basketball</button>
+      <button class="tab" data-tab="scores" type="button">Ergebnisse</button>
+      <button class="tab" data-tab="insider" type="button">Insider-Radar</button>
+    </nav>
+    <section id="content" aria-live="polite">
+      <div class="state-card">Inhalte werden geladen…</div>
+    </section>
+  </main>
+  <footer class="shell muted">Quellen werden ausschließlich verlinkt. Zusammenfassungen enthalten keine Originaltexte.</footer>
+</body>
+</html>

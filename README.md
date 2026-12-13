@@ -1,0 +1,96 @@
+# Mein Briefing
+
+Privates, deutschsprachiges Nachrichtenbriefing auf Cloudflare Workers. Der Worker sammelt
+RSS-/JSON-Daten und Basketballergebnisse, speichert nur kurze Metadaten in D1 und lässt
+Groq daraus quellengebundene Zusammenfassungen erstellen. Die Oberfläche ist ohne
+externes Tracking oder externe Schriftarten mobilfähig.
+
+## Lokale Entwicklung
+
+1. Node.js 22 oder neuer installieren.
+2. `npm install`
+3. In `.dev.vars` lokale Geheimnisse setzen:
+
+   ```text
+   GROQ_API_KEY=...
+   RUN_TOKEN=...
+   CONTACT_EMAIL=you@example.com
+   PUBLIC_ORIGIN=http://localhost:8787
+   ```
+
+4. `npx wrangler d1 migrations apply news --local`
+5. `npm run test` und `npm run build`
+6. `npm run dev`
+
+Die lokale D1-Datenbank ist leer. Mit einem gültigen `RUN_TOKEN` kann ein Lauf über
+`POST /api/run` ausgelöst werden. Cloudflare Queues werden lokal simuliert.
+
+## Cloudflare-Einrichtung
+
+1. Bei Cloudflare anmelden und die D1-Datenbank sowie vier Queues anlegen:
+
+   ```sh
+   npx wrangler d1 create news
+   npx wrangler queues create fetch
+   npx wrangler queues create summarize
+   npx wrangler queues create fetch-dlq
+   npx wrangler queues create summarize-dlq
+   ```
+
+2. Die ausgegebene D1-ID, Domain, Kontaktadresse und den korrekten Worker-Namen in
+   [wrangler.jsonc](./wrangler.jsonc) eintragen. Der Kontakt wird als SEC-konformer
+   User-Agent verwendet.
+3. Worker-Geheimnisse setzen:
+
+   ```sh
+   npx wrangler secret put GROQ_API_KEY
+   npx wrangler secret put RUN_TOKEN
+   ```
+
+4. Migration anwenden und deployen:
+
+   ```sh
+   npx wrangler d1 migrations apply news --remote
+   npm run deploy
+   ```
+
+5. In Cloudflare eine benutzerdefinierte Domain für den Worker einrichten. Danach in
+   Zero Trust eine **Access Application** für den gesamten Host anlegen und die
+   Email-OTP-Regel ausschließlich für die eigene Adresse aktivieren.
+6. Einen manuellen Lauf testen:
+
+   ```sh
+   curl -X POST -H "Authorization: Bearer $RUN_TOKEN" https://briefing.example.com/api/run
+   ```
+
+Die Cron-Ausdrücke in `wrangler.jsonc` laufen um 05:00 und 17:00 UTC
+(entspricht 06:00/18:00 in Berlin während der Winterzeit; in der Sommerzeit ist es
+eine Stunde später). Cloudflare Cron Trigger kennt keine Zeitzonen; die Zeiten bei
+Bedarf saisonal anpassen.
+
+## Betrieb
+
+- Fetches laufen einzeln über die `fetch`-Queue. Fehler bleiben auf die jeweilige Quelle
+  begrenzt und werden mit Status im `sources`-Datensatz erfasst.
+- Kategorie-Zusammenfassungen werden um 65 Sekunden versetzt, um das Groq-Limit von
+  8.000 Tokens pro Minute einzuhalten.
+- Bei 429 wird der vom Anbieter gelieferte Retry-Wert beachtet. Nach dem 120B-Modell
+  folgen `gpt-oss-20b` und Workers AI.
+- `runs` und `digests` bilden ein Betriebs- und Ausgabeprotokoll. Tabellen können mit
+  `wrangler d1 execute news --remote --command "SELECT * FROM runs..."` geprüft werden.
+- Volltexte werden bewusst nicht gespeichert. Die Anwendung speichert Titel, kurze
+  Teaser und selbst erzeugte Zusammenfassungen sowie Quelllinks.
+
+## Fragile Quellen
+
+OpenInsider, BaFin und CongressInvests liefern keine vertraglich stabile API. Fehler
+einer Quelle blockieren die übrigen Adapter nicht. BaFin-Tabellenkopf und OpenInsider-
+Zellreihen können sich ändern; passende Tests und Adapter müssen bei Formatänderungen
+aktualisiert werden.
+
+## Plan B: GitHub Actions
+
+Falls die 10-ms-CPU-Grenze eines Workers nicht ausreicht, können die reinen Fetch-,
+Parser- und AI-Module in ein Node-basiertes Scheduled-Workflow übernommen werden.
+Das Workflow sollte ausschließlich Ergebnisse an einem neuen, mit `RUN_TOKEN`
+geschützten Ingest-Endpunkt posten. Das Dashboard und D1 bleiben auf Cloudflare.

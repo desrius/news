@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Test Feed</title>
+    <item>
+      <title>Bundestag beschließt Haushalt</title>
+      <link>https://example.com/budget</link>
+      <pubDate>Fri, 12 Dec 2025 08:00:00 GMT</pubDate>
+      <description><![CDATA[<p>Der Bundestag hat den &quot;Haushalt&quot; beschlossen.</p>]]></description>
+    </item>
+    <item>
+      <title>Nachricht ohne Link</title>
+    </item>
+  </channel>
+</rss>
