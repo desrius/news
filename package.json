@@ -6,10 +6,10 @@
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "dev": "pnpm build && wrangler dev",
+    "dev": "wrangler dev",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run --root .",
-    "deploy": "pnpm build && wrangler deploy"
+    "deploy": "wrangler deploy"
   },
   "repository": {
     "type": "git",
