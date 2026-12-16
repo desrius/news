@@ -1,4 +1,9 @@
 import { createAuthClient } from "@desrius/auth-client";
+import { AppShell } from "@desrius/app-shell";
+import React from "react";
+import { createRoot } from "react-dom/client";
+import "@desrius/design-tokens/styles.css";
+import "@desrius/app-shell/styles.css";
 
 const state = { tab: "top", digest: null, scores: null, insider: null, market: "US" };
 const authUrl = location.hostname === "localhost" || location.hostname === "127.0.0.1"
@@ -189,14 +194,46 @@ function showError(error) {
 
 async function initialize() {
   try {
-    if (!await auth.session()) {
+    const session = await auth.session();
+    if (!session) {
       location.assign(auth.loginUrl());
       return;
     }
+    renderAppShell(session.user);
     await loadDigest();
   } catch (error) {
     showError(error);
   }
+}
+
+function renderAppShell(user) {
+  const root = createRoot(document.querySelector("#app-shell"));
+  const signOutButton = React.createElement(
+    "button",
+    {
+      className: "imantas-sign-out",
+      type: "button",
+      onClick: async () => {
+        await auth.signOut();
+        location.assign(auth.loginUrl());
+      }
+    },
+    "Abmelden"
+  );
+  function NewsShell() {
+    const contentHost = React.useRef(null);
+    React.useLayoutEffect(() => {
+      const content = document.querySelector("#news-content");
+      if (content) contentHost.current.append(content);
+    }, []);
+    return React.createElement(AppShell, {
+      appId: "news",
+      appName: "Briefing",
+      accountName: user.name,
+      accountAction: signOutButton
+    }, React.createElement("div", { ref: contentHost }));
+  }
+  root.render(React.createElement(NewsShell));
 }
 
 void initialize();

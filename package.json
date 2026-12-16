@@ -21,8 +21,12 @@
   },
   "homepage": "https://github.com/desrius/news#readme",
   "dependencies": {
+    "@desrius/app-shell": "^0.1.0",
     "@desrius/auth-client": "^0.1.0",
-    "@desrius/auth-server": "^0.1.0"
+    "@desrius/auth-server": "^0.1.0",
+    "@desrius/design-tokens": "^0.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261210.1",
