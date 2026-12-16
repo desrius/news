@@ -8,7 +8,12 @@ externes Tracking oder externe Schriftarten mobilfähig.
 ## Lokale Entwicklung
 
 1. Node.js 22 oder neuer installieren.
-2. `npm install`
+2. GitHub Token mit `read:packages` setzen und `pnpm install` ausführen:
+
+   ```bash
+   export NODE_AUTH_TOKEN=github_personal_access_token
+   pnpm install
+   ```
 3. In `.dev.vars` lokale Geheimnisse setzen:
 
    ```text
@@ -16,11 +21,16 @@ externes Tracking oder externe Schriftarten mobilfähig.
    RUN_TOKEN=...
    CONTACT_EMAIL=you@example.com
    PUBLIC_ORIGIN=http://localhost:8787
+   AUTH_URL=http://localhost:8788
    ```
 
-4. `npx wrangler d1 migrations apply news --local`
-5. `npm run test` und `npm run build`
-6. `npm run dev`
+4. `pnpm exec wrangler d1 migrations apply news --local`
+5. `pnpm test` und `pnpm build`
+6. `pnpm dev`
+
+Der Browser meldet sich über `https://auth.imantas.de` an. Die Briefing-API akzeptiert nur kurzlebige
+JWTs dieser Instanz; `RUN_TOKEN` bleibt ausschließlich für den automatisierten Ingest-Zugriff
+zuständig.
 
 Die lokale D1-Datenbank ist leer. Mit einem gültigen `RUN_TOKEN` kann ein Lauf über
 `POST /api/run` ausgelöst werden. Cloudflare Queues werden lokal simuliert.
@@ -30,11 +40,11 @@ Die lokale D1-Datenbank ist leer. Mit einem gültigen `RUN_TOKEN` kann ein Lauf 
 1. Bei Cloudflare anmelden und die D1-Datenbank sowie vier Queues anlegen:
 
    ```sh
-   npx wrangler d1 create news
-   npx wrangler queues create fetch
-   npx wrangler queues create summarize
-   npx wrangler queues create fetch-dlq
-   npx wrangler queues create summarize-dlq
+   pnpm exec wrangler d1 create news
+   pnpm exec wrangler queues create fetch
+   pnpm exec wrangler queues create summarize
+   pnpm exec wrangler queues create fetch-dlq
+   pnpm exec wrangler queues create summarize-dlq
    ```
 
 2. Die ausgegebene D1-ID, Domain, Kontaktadresse und den korrekten Worker-Namen in
@@ -43,20 +53,20 @@ Die lokale D1-Datenbank ist leer. Mit einem gültigen `RUN_TOKEN` kann ein Lauf 
 3. Worker-Geheimnisse setzen:
 
    ```sh
-   npx wrangler secret put GROQ_API_KEY
-   npx wrangler secret put RUN_TOKEN
+   pnpm exec wrangler secret put GROQ_API_KEY
+   pnpm exec wrangler secret put RUN_TOKEN
    ```
 
 4. Migration anwenden und deployen:
 
    ```sh
-   npx wrangler d1 migrations apply news --remote
-   npm run deploy
+   pnpm exec wrangler d1 migrations apply news --remote
+   pnpm deploy
    ```
 
-5. In Cloudflare eine benutzerdefinierte Domain für den Worker einrichten. Danach in
-   Zero Trust eine **Access Application** für den gesamten Host anlegen und die
-   Email-OTP-Regel ausschließlich für die eigene Adresse aktivieren.
+5. In Cloudflare eine benutzerdefinierte Domain für den Worker einrichten. Benutzerzugriff wird
+   durch den zentralen IMANTAS-Auth-Dienst geschützt; eine zusätzliche Access-Anwendung ist nicht
+   erforderlich.
 6. Einen manuellen Lauf testen:
 
    ```sh

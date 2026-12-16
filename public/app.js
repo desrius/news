@@ -1,4 +1,10 @@
+import { createAuthClient } from "@desrius/auth-client";
+
 const state = { tab: "top", digest: null, scores: null, insider: null, market: "US" };
+const authUrl = location.hostname === "localhost" || location.hostname === "127.0.0.1"
+  ? "http://localhost:8788"
+  : "https://auth.imantas.de";
+const auth = createAuthClient(authUrl);
 const content = document.querySelector("#content");
 const datePicker = document.querySelector("#date-picker");
 const editionPicker = document.querySelector("#edition-picker");
@@ -27,7 +33,11 @@ function element(tag, className, text) {
 }
 
 async function fetchJson(url) {
-  const response = await fetch(url, { headers: { Accept: "application/json" } });
+  const response = await auth.authenticatedFetch(url, { headers: { Accept: "application/json" } });
+  if (response.status === 401) {
+    location.assign(auth.loginUrl());
+    return new Promise(() => {});
+  }
   if (!response.ok) throw new Error(`Anfrage fehlgeschlagen (${response.status})`);
   return response.json();
 }
@@ -177,4 +187,16 @@ function showError(error) {
   content.replaceChildren(element("div", "state-card", error instanceof Error ? error.message : "Unbekannter Fehler"));
 }
 
-loadDigest();
+async function initialize() {
+  try {
+    if (!await auth.session()) {
+      location.assign(auth.loginUrl());
+      return;
+    }
+    await loadDigest();
+  } catch (error) {
+    showError(error);
+  }
+}
+
+void initialize();

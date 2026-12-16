@@ -1,14 +1,29 @@
 import { getDigestResponse, getInsiderResponse, getScoresResponse, json } from "./api";
 import { aiRetryDelay, completeRun, fetchSource, finalizeRun, startRun, summarizeCategory, summarizeSupplement } from "./pipeline";
 import type { FetchMessage, SummaryMessage } from "./types";
+import { AuthenticationError, createAuthVerifier } from "@desrius/auth-server";
 
 const SECURITY_HEADERS = {
-  "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self' https://auth.imantas.de http://localhost:8788; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
 };
+
+const verifiers = new Map<string, ReturnType<typeof createAuthVerifier>>();
+
+async function requireUser(request: Request, env: Env) {
+  const issuer = env.AUTH_URL.replace(/\/+$/, "");
+  const verifier = verifiers.get(issuer) ?? createAuthVerifier({ authUrl: issuer });
+  verifiers.set(issuer, verifier);
+  try {
+    return await verifier.request(request);
+  } catch (error) {
+    if (!(error instanceof AuthenticationError)) throw error;
+    return null;
+  }
+}
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -20,6 +35,9 @@ export default {
       return json({ runId, status: "queued" }, 202);
     }
     if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+    if (url.pathname.startsWith("/api/") && url.pathname !== "/api/health") {
+      if (!await requireUser(request, env)) return json({ error: "Unauthorized" }, 401);
+    }
     let response: Response;
     if (url.pathname === "/api/digest/latest") {
       response = await getDigestResponse(env.DB);

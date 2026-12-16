@@ -8,6 +8,7 @@ interface Env {
   RUN_TOKEN: string;
   CONTACT_EMAIL: string;
   PUBLIC_ORIGIN: string;
+  AUTH_URL: string;
 }
 
 interface ExecutionContext {

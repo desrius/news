@@ -4,7 +4,7 @@
 	"main": "src/worker.ts",
 	"compatibility_date": "2026-12-01",
 	"assets": {
-		"directory": "./public",
+		"directory": "./dist",
 		"binding": "ASSETS",
 		"run_worker_first": true
 	},
@@ -13,7 +13,8 @@
 	},
 	"vars": {
 		"CONTACT_EMAIL": "news@imantas.de",
-		"PUBLIC_ORIGIN": "https://news.imantas.de"
+		"PUBLIC_ORIGIN": "https://news.imantas.de",
+		"AUTH_URL": "https://auth.imantas.de"
 	},
 	"d1_databases": [
 		{
