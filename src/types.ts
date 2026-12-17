@@ -1,14 +1,12 @@
 export type Category = "politik-de" | "welt" | "wirtschaft" | "basketball";
-export type SourceType = "rss" | "atom" | "json" | "html" | "csv";
+export type SourceType = "rss" | "atom";
 
 export interface Source {
   id: string;
   name: string;
-  category: Category | "insider" | "scores";
+  category: Category;
   type: SourceType;
   url: string;
-  maxItems?: number;
-  adapter?: "espn" | "euroleague" | "openinsider" | "bafin" | "congress" | "sec";
 }
 
 export interface NewsItem {
@@ -39,35 +37,7 @@ export interface Digest {
   stories: Story[];
 }
 
-export interface InsiderTrade {
-  market: "US" | "DE" | "CONGRESS";
-  ticker?: string;
-  isin?: string;
-  company: string;
-  person: string;
-  role?: string;
-  type: "buy" | "sell" | "other";
-  value?: number;
-  currency: string;
-  tradeDate?: string;
-  filedDate?: string;
-  url: string;
-}
-
-export interface Game {
-  league: "NBA" | "EL";
-  externalId: string;
-  gameDate: string;
-  home: string;
-  away: string;
-  homeScore?: number;
-  awayScore?: number;
-  status: string;
-}
-
 export type FetchMessage = { kind: "fetch"; runId: string; sourceId: string };
 export type SummaryMessage =
   | { kind: "summarize"; runId: string; category: Category }
-  | { kind: "finalize"; runId: string; attempt?: number }
-  | { kind: "supplement"; runId: string; target: "insider" | "scores" }
-  | { kind: "complete"; runId: string; attempt?: number };
+  | { kind: "finalize"; runId: string; attempt?: number };

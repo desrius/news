@@ -20,7 +20,7 @@
 ```
             ┌──────────── Cron (05:00 & 17:00 UTC ≈ 06/18 Uhr Berlin, winter) ────────────┐
             ▼                                                                             │
-   [scheduler] ──enqueue──► Queue "fetch" ──► [fetch-consumer] ──► D1 items / trades / games
+   [scheduler] ──enqueue──► Queue "fetch" ──► [fetch-consumer] ──► D1 items
                                                          │
                                      after fetch window: enqueue (delaySeconds staggered)
                                                          ▼
@@ -38,14 +38,14 @@
 - **One source per invocation** (queue batch size 1).
 - Parse with **HTMLRewriter** (native, streaming, very cheap) or a small regex-based RSS extractor instead of a DOM/XML library.
 - Truncate teasers early (≤300 chars) and keep only items newer than `last_seen` for the source.
-- Euroleague's season JSON (760 KB) is the heaviest. Use a per-round endpoint if available, or fetch at most once per day and cache it in KV.
+- Parse feeds incrementally where possible and cap the retained teaser text to keep CPU usage predictable.
 - The AI call happens in its own invocation, and waiting for Groq costs almost no CPU. JSON.parse of about 3 KB is cheap.
 - Cloudflare tolerates occasional small overruns, but we design for the limit and log `cpuTime` during testing (`wrangler tail`).
 - **Plan B** if limits are still hit: run the same TypeScript pipeline as a Node script in **GitHub Actions** (cron `0 5,17 * * *`) and POST the results to a secret-protected `/api/ingest` endpoint. Both paths share the same code modules.
 
 ## 4. AI Budget (Groq Free, `openai/gpt-oss-120b`)
 - Limits: 8K tokens/min, 200K tokens/day, 1,000 req/day, 30 RPM.
-- Per run: 6 category calls (Politik DE, Welt, Wirtschaft, Basketball, Insider-Radar, Top-Überblick).
+- Per run: 5 category calls (Politik DE, Welt, Wirtschaft, Basketball, Top-Überblick).
   - Input ≤ about 5K tokens (about 40 items × 120 tokens), output ≤ about 1.5K. Total ≤ about 6.5K per call.
   - **Calls are ≥ 65 s apart** (queue `delaySeconds`) to respect TPM.
 - Total ≈ 40K tokens/run × 2 ≈ **80K/day**, which is about 40% of the daily quota and leaves headroom for retries.
@@ -63,20 +63,16 @@ System prompt (outline):
 ```json
 { "stories": [ { "titel": "", "zusammenfassung": "", "warum_wichtig": "", "wichtigkeit": 1, "ist_meinung": false, "quellen": [{"name": "", "url": ""}] } ] }
 ```
-- Insider-Radar: the trades table is computed deterministically. The AI only adds 3–5 sentences, for example "Auffällig: mehrere Vorstände von X kaufen".
-- Basketball: the scores table is deterministic. The AI writes a short recap from the news items.
 
 ## 6. Data Model (D1)
 - `sources(id, name, category, type, url, etag, last_modified, last_fetch_at, last_status)`
 - `items(id, source_id, category, url_hash UNIQUE, url, title, teaser, published_at, fetched_at, run_id)`
-- `insider_trades(id, market[US|DE|CONGRESS], ticker/isin, company, person, role, type[buy|sell], value, currency, trade_date, filed_date, url, UNIQUE(...))`
-- `games(id, league[NBA|EL], game_date, home, away, home_score, away_score, status, UNIQUE(league, external_id))`
 - `digests(id, run_id, created_at, edition[morgen|abend], category, model, json)`
 - `runs(id, started_at, finished_at, status, log_json)`
 - Retention: delete `items` older than 14 days and keep `digests` for the archive.
 
 ## 7. Dashboard
-- Sections: **Top-Überblick**, Politik, Welt, Wirtschaft, Basketball (results + news), Insider-Radar (US / DE / Kongress tabs).
+- Sections: **Top-Überblick**, Politik, Welt, Wirtschaft, Basketball.
 - Each story shows a title, a 2–4 sentence summary, "Warum wichtig", importance dots, an opinion badge and source links.
 - Header shows the edition switch (Morgen/Abend), a date picker for the archive, and the "zuletzt aktualisiert" timestamp.
 - Mobile-first, dark mode, no tracking, no external fonts.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateDigest } from "../src/ai";
+import { validateDigest, validateDigestSources } from "../src/ai";
 
 describe("digest validation", () => {
   const valid = {
@@ -27,5 +27,11 @@ describe("digest validation", () => {
     expect(() => validateDigest({
       stories: [{ ...valid.stories[0], quellen: [{ name: "Quelle", url: "javascript:alert(1)" }] }]
     })).toThrow(/Unsupported source URL/);
+  });
+
+  it("rejects source URLs not supplied by an input feed", () => {
+    const digest = validateDigest(valid);
+    expect(() => validateDigestSources(digest, new Set(["https://trusted.example/story"])))
+      .toThrow(/was not present in input/);
   });
 });

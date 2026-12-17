@@ -1,7 +1,7 @@
 import { parseSource } from "./adapters";
-import { AiClientError, generateDigest, generateText } from "./ai";
-import { selectGames, persistAdapterResult, selectRecentItems, selectTrades } from "./db";
-import { commentPrompt, overviewPrompt, summaryPrompt } from "./prompts";
+import { AiClientError, generateDigest } from "./ai";
+import { persistAdapterResult, selectRecentItems } from "./db";
+import { overviewPrompt, summaryPrompt } from "./prompts";
 import { NEWS_CATEGORIES, SOURCES, sourceById } from "./sources";
 import type { Category, Digest, FetchMessage, SummaryMessage } from "./types";
 
@@ -24,7 +24,6 @@ export async function fetchSource(env: Env, message: FetchMessage): Promise<void
   const headers: HeadersInit = { "User-Agent": `MeinBriefing/1.0 (+${env.PUBLIC_ORIGIN}; ${env.CONTACT_EMAIL})` };
   if (state?.etag) headers["If-None-Match"] = state.etag;
   if (state?.last_modified) headers["If-Modified-Since"] = state.last_modified;
-  if (source.adapter === "espn") headers["User-Agent"] = "Mozilla/5.0 (compatible; MeinBriefing/1.0)";
   try {
     const response = await fetch(source.url, { headers, signal: AbortSignal.timeout(10_000) });
     if (response.status !== 304 && !response.ok) throw new Error(`HTTP ${response.status}`);
@@ -81,7 +80,7 @@ async function enqueueSummaries(env: Env, runId: string): Promise<void> {
 export async function summarizeCategory(env: Env, message: Extract<SummaryMessage, { kind: "summarize" }>): Promise<void> {
   const items = await selectRecentItems(env.DB, message.category, message.runId);
   const digest = items.length
-    ? await generateDigest(env, summaryPrompt(message.category, items))
+    ? await generateDigest(env, summaryPrompt(message.category, items), items.map((item) => item.url))
     : { digest: { stories: [] }, model: "no-items" };
   await storeDigest(env, message.runId, message.category, digest.digest, digest.model);
 }
@@ -97,54 +96,10 @@ export async function finalizeRun(env: Env, message: Extract<SummaryMessage, { k
     return;
   }
   const categories = results.map((row) => ({ category: row.category, stories: (JSON.parse(row.json) as Digest).stories }));
-  const overview = await generateDigest(env, overviewPrompt(categories));
+  const sourceUrls = categories.flatMap((category) => category.stories.flatMap((story) => story.quellen.map((source) => source.url)));
+  const overview = await generateDigest(env, overviewPrompt(categories), sourceUrls);
   const edition = new Date().getUTCHours() < 12 ? "morgen" : "abend";
   await digestStatement(env.DB, message.runId, "top", overview.model, overview.digest, edition).run();
-  await env.SUMMARY_QUEUE.send(
-    { kind: "supplement", runId: message.runId, target: "insider" } satisfies SummaryMessage,
-    { delaySeconds: 65 }
-  );
-  await env.SUMMARY_QUEUE.send(
-    { kind: "supplement", runId: message.runId, target: "scores" } satisfies SummaryMessage,
-    { delaySeconds: 130 }
-  );
-  await env.SUMMARY_QUEUE.send(
-    { kind: "complete", runId: message.runId } satisfies SummaryMessage,
-    { delaySeconds: 195 }
-  );
-}
-
-export async function summarizeSupplement(env: Env, message: Extract<SummaryMessage, { kind: "supplement" }>): Promise<void> {
-  const edition = new Date().getUTCHours() < 12 ? "morgen" : "abend";
-  if (message.target === "insider") {
-    const trades = await selectTrades(env.DB);
-    const comment = trades.length
-      ? await generateText(env, commentPrompt("insider", trades.slice(0, 25)))
-      : { text: "Heute liegen keine frischen Insider-Meldungen vor.", model: "no-data" };
-    await digestStatement(env.DB, message.runId, "insider", comment.model, { comment: comment.text, trades }, edition).run();
-  } else {
-    const games = await selectGames(env.DB);
-    const comment = games.length
-      ? await generateText(env, commentPrompt("basketball", games.slice(0, 15)))
-      : { text: "Für den gewählten Zeitraum liegen keine Ergebnisse vor.", model: "no-data" };
-    await digestStatement(env.DB, message.runId, "scores", comment.model, { comment: comment.text, games }, edition).run();
-  }
-}
-
-export async function completeRun(env: Env, message: Extract<SummaryMessage, { kind: "complete" }>): Promise<void> {
-  const ready = await env.DB.prepare(
-    "SELECT count(*) AS count FROM digests WHERE run_id=? AND category IN ('insider', 'scores')"
-  ).bind(message.runId).first<{ count: number }>();
-  if (ready?.count !== 2) {
-    const attempt = (message.attempt ?? 0) + 1;
-    if (attempt > 6) {
-      await env.DB.prepare("UPDATE runs SET finished_at=?, status='partial' WHERE id=?")
-        .bind(new Date().toISOString(), message.runId).run();
-      return;
-    }
-    await env.SUMMARY_QUEUE.send({ ...message, attempt } satisfies SummaryMessage, { delaySeconds: 90 });
-    return;
-  }
   await env.DB.prepare("UPDATE runs SET finished_at=?, status='complete' WHERE id=?")
     .bind(new Date().toISOString(), message.runId).run();
 }

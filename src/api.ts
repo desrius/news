@@ -34,11 +34,11 @@ export function buildDigestQuery(date?: string, edition?: string): { sql: string
     sql: `
       SELECT d.run_id AS runId, d.created_at AS createdAt, d.edition, d.category, d.model, d.json
       FROM digests d
-      WHERE d.category NOT IN ('insider', 'scores')
+      WHERE d.category IN ('top', 'politik-de', 'welt', 'wirtschaft', 'basketball')
         AND d.run_id = (
           SELECT latest.run_id
           FROM digests latest
-          WHERE 1=1${filter}
+          WHERE latest.category IN ('top', 'politik-de', 'welt', 'wirtschaft', 'basketball')${filter}
           ORDER BY latest.created_at DESC
           LIMIT 1
         )
@@ -46,31 +46,6 @@ export function buildDigestQuery(date?: string, edition?: string): { sql: string
     `,
     bindings
   };
-}
-
-export async function getScoresResponse(db: D1Database, date?: string, edition?: string): Promise<Response> {
-  const latest = await latestSpecialDigest(db, "scores", date, edition);
-  return json(latest ?? { comment: "", games: [] });
-}
-
-export async function getInsiderResponse(db: D1Database, date?: string, edition?: string): Promise<Response> {
-  const latest = await latestSpecialDigest(db, "insider", date, edition);
-  return json(latest ?? { comment: "", trades: [] });
-}
-
-async function latestSpecialDigest(db: D1Database, category: string, date?: string, edition?: string): Promise<Record<string, unknown> | null> {
-  const values: string[] = [category];
-  let sql = "SELECT json FROM digests WHERE category=?";
-  if (date) {
-    sql += " AND date(created_at)=date(?)";
-    values.push(date);
-  }
-  if (edition) {
-    sql += " AND edition=?";
-    values.push(edition);
-  }
-  const row = await db.prepare(`${sql} ORDER BY created_at DESC LIMIT 1`).bind(...values).first<{ json: string }>();
-  return row ? JSON.parse(row.json) as Record<string, unknown> : null;
 }
 
 export { json };

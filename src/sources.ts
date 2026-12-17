@@ -13,12 +13,6 @@ export const SOURCES: readonly Source[] = [
   { id: "eurohoops", name: "Eurohoops", category: "basketball", type: "rss", url: "https://www.eurohoops.net/en/feed/" },
   { id: "espn-nba-news", name: "ESPN NBA", category: "basketball", type: "rss", url: "https://www.espn.com/espn/rss/nba/news" },
   { id: "google-euroleague", name: "Google News Euroleague", category: "basketball", type: "rss", url: "https://news.google.com/rss/search?q=Euroleague&hl=de&gl=DE&ceid=DE:de" },
-  { id: "nba-scores", name: "ESPN NBA Ergebnisse", category: "scores", type: "json", url: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard", adapter: "espn" },
-  { id: "euroleague-scores", name: "Euroleague Ergebnisse", category: "scores", type: "json", url: "https://api-live.euroleague.net/v2/competitions/E/seasons/E2026/games", adapter: "euroleague" },
-  { id: "openinsider", name: "OpenInsider", category: "insider", type: "html", url: "http://openinsider.com/latest-insider-purchases-25k", adapter: "openinsider" },
-  { id: "bafin", name: "BaFin Directors' Dealings", category: "insider", type: "csv", url: "https://portal.mvp.bafin.de/database/DealingsInfo/sucheForm.do?meldepflichtigerName=&zeitraum=1&d-4000784-e=1&emittentButton=Suche+Emittent&emittentName=&zeitraumVon=&emittentIsin=&6578706f7274=1&zeitraumBis=", adapter: "bafin" },
-  { id: "sec-form-4", name: "SEC Form 4", category: "insider", type: "atom", url: "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=4&output=atom", adapter: "sec" },
-  { id: "congress", name: "CongressInvests", category: "insider", type: "json", url: "https://congressinvests.com/api/trades", adapter: "congress" }
 ];
 
 export const NEWS_CATEGORIES: readonly Category[] = ["politik-de", "welt", "wirtschaft", "basketball"];

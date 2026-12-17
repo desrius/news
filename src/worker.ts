@@ -1,5 +1,5 @@
-import { getDigestResponse, getInsiderResponse, getScoresResponse, json } from "./api";
-import { aiRetryDelay, completeRun, fetchSource, finalizeRun, startRun, summarizeCategory, summarizeSupplement } from "./pipeline";
+import { getDigestResponse, json } from "./api";
+import { aiRetryDelay, fetchSource, finalizeRun, startRun, summarizeCategory } from "./pipeline";
 import type { FetchMessage, SummaryMessage } from "./types";
 import { AuthenticationError, createAuthVerifier } from "@desrius/auth-server";
 
@@ -43,10 +43,6 @@ export default {
       response = await getDigestResponse(env.DB);
     } else if (/^\/api\/digest\/\d{4}-\d{2}-\d{2}$/.test(url.pathname)) {
       response = await getDigestResponse(env.DB, url.pathname.split("/").at(-1), url.searchParams.get("edition") ?? undefined);
-    } else if (url.pathname === "/api/scores") {
-      response = await getScoresResponse(env.DB, url.searchParams.get("date") ?? undefined, url.searchParams.get("edition") ?? undefined);
-    } else if (url.pathname === "/api/insider") {
-      response = await getInsiderResponse(env.DB, url.searchParams.get("date") ?? undefined, url.searchParams.get("edition") ?? undefined);
     } else if (url.pathname === "/api/health") {
       response = json({ status: "ok" });
     } else {
@@ -66,8 +62,6 @@ export default {
         if (body.kind === "fetch") await fetchSource(env, body);
         else if (body.kind === "summarize") await summarizeCategory(env, body);
         else if (body.kind === "finalize") await finalizeRun(env, body);
-        else if (body.kind === "supplement") await summarizeSupplement(env, body);
-        else if (body.kind === "complete") await completeRun(env, body);
       } catch (error) {
         if (batch.queue === "summarize") message.retry({ delaySeconds: aiRetryDelay(error) });
       }

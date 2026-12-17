@@ -30,7 +30,7 @@ button:hover, button:focus-visible { border-color: var(--accent); }
 .tab { flex: 0 0 auto; border-radius: 999px; color: var(--muted); }
 .tab.active { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 800; }
 .story-list { display: grid; gap: 14px; }
-.story, .state-card, .comment, .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: clamp(17px, 3vw, 26px); }
+.story, .state-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: clamp(17px, 3vw, 26px); }
 .story-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .story h2 { margin: 0; font-size: clamp(1.18rem, 3.4vw, 1.6rem); line-height: 1.25; }
 .importance { white-space: nowrap; color: var(--accent); letter-spacing: 2px; }
@@ -40,19 +40,12 @@ button:hover, button:focus-visible { border-color: var(--accent); }
 .badge { display: inline-block; margin-bottom: 10px; padding: 2px 9px; border-radius: 999px; background: #fff0bd; color: var(--warning); font-size: .75rem; font-weight: 800; }
 .sources { display: flex; flex-wrap: wrap; gap: 7px 14px; margin-top: 15px; font-size: .87rem; }
 .state-card { color: var(--muted); text-align: center; padding: 36px; }
-.comment { margin-bottom: 14px; background: #e8f4ef; }
-.comment:empty { display: none; }
-.table-wrap { padding: 0; overflow-x: auto; }
 table { width: 100%; min-width: 680px; border-collapse: collapse; }
 th, td { padding: 12px 15px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 th { color: var(--muted); font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
 tr:last-child td { border-bottom: 0; }
-.trade-type { font-weight: 800; }
 .buy { color: var(--accent); }
 .sell { color: #a23c3c; }
-.segment { display: flex; gap: 8px; margin-bottom: 14px; }
-.segment button { border-radius: 999px; }
-.segment button.active { background: var(--accent); color: #fff; }
 footer { padding-block: 28px 46px; font-size: .82rem; }
 .imantas-sign-out { min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--imantas-radius, 12px); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 650; cursor: pointer; }
 .imantas-sign-out:hover { border-color: var(--accent); }

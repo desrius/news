@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import "@desrius/design-tokens/styles.css";
 import "@desrius/app-shell/styles.css";
 
-const state = { tab: "top", digest: null, scores: null, insider: null, market: "US" };
+const state = { tab: "top", digest: null };
 const authUrl = location.hostname === "localhost" || location.hostname === "127.0.0.1"
   ? "http://localhost:8788"
   : "https://auth.imantas.de";
@@ -53,8 +53,6 @@ async function loadDigest() {
     const query = editionPicker.value ? `?edition=${encodeURIComponent(editionPicker.value)}` : "";
     const path = datePicker.value ? `/api/digest/${datePicker.value}${query}` : "/api/digest/latest";
     state.digest = await fetchJson(path);
-    state.scores = null;
-    state.insider = null;
     if (!datePicker.value && state.digest.updatedAt) datePicker.value = state.digest.updatedAt.slice(0, 10);
     const stamp = state.digest.updatedAt ? new Intl.DateTimeFormat("de-DE", { dateStyle: "full", timeStyle: "short" }).format(new Date(state.digest.updatedAt)) : "noch keine Ausgabe";
     document.querySelector("#updated-at").textContent = `Zuletzt aktualisiert: ${stamp}`;
@@ -65,28 +63,9 @@ async function loadDigest() {
   }
 }
 
-async function loadSpecialData(kind) {
-  if (state[kind]) return;
-  const query = new URLSearchParams();
-  if (datePicker.value) query.set("date", datePicker.value);
-  if (editionPicker.value) query.set("edition", editionPicker.value);
-  state[kind] = await fetchJson(`/api/${kind === "insider" ? "insider" : "scores"}?${query}`);
-}
-
 async function render() {
   content.replaceChildren();
   if (!state.digest) return;
-  if (state.tab === "scores" || state.tab === "insider") {
-    content.replaceChildren(element("div", "state-card", "Daten werden geladen…"));
-    try {
-      await loadSpecialData(state.tab);
-      if (state.tab === "scores") renderScores();
-      else renderInsider();
-    } catch (error) {
-      showError(error);
-    }
-    return;
-  }
   renderStories(state.digest.categories?.[state.tab]?.stories ?? []);
 }
 
@@ -121,71 +100,6 @@ function renderStories(stories) {
     list.append(card);
   }
   content.append(list);
-}
-
-function renderScores() {
-  content.replaceChildren(element("div", "comment", state.scores.comment ?? ""));
-  const table = makeTable(["Liga", "Datum", "Begegnung", "Ergebnis", "Status"], (state.scores.games ?? []).map((game) => [
-    game.league, formatDate(game.gameDate), `${game.home} – ${game.away}`,
-    game.homeScore == null ? "–" : `${game.homeScore} : ${game.awayScore}`, game.status
-  ]));
-  content.append(table);
-}
-
-function renderInsider() {
-  const segment = element("div", "segment");
-  for (const market of ["US", "DE", "CONGRESS"]) {
-    const button = element("button", state.market === market ? "active" : "", market === "CONGRESS" ? "Kongress" : market);
-    button.addEventListener("click", () => { state.market = market; renderInsider(); });
-    segment.append(button);
-  }
-  content.replaceChildren(element("div", "comment", state.insider.comment ?? ""), segment);
-  const rows = (state.insider.trades ?? []).filter((trade) => trade.market === state.market).map((trade) => {
-    const source = document.createElement("a");
-    source.textContent = "Meldung";
-    source.href = trade.url;
-    source.target = "_blank";
-    source.rel = "noopener noreferrer";
-    return [trade.company, trade.person, trade.role || "–", trade.type === "buy" ? "Kauf" : trade.type === "sell" ? "Verkauf" : "Sonstiges", formatValue(trade.value, trade.currency), formatDate(trade.tradeDate || trade.filedDate), source];
-  });
-  content.append(makeTable(["Unternehmen", "Person", "Funktion", "Art", "Wert", "Datum", "Quelle"], rows));
-}
-
-function makeTable(headers, rows) {
-  if (!rows.length) {
-    const wrap = element("div", "state-card", "Für diesen Zeitraum sind keine Einträge vorhanden.");
-    return wrap;
-  }
-  const wrap = element("div", "table-wrap");
-  const table = element("table");
-  const head = element("thead");
-  const headRow = element("tr");
-  headers.forEach((header) => headRow.append(element("th", "", header)));
-  head.append(headRow);
-  const body = element("tbody");
-  for (const values of rows) {
-    const row = element("tr");
-    values.forEach((value) => {
-      const cell = element("td");
-      if (value instanceof Node) cell.append(value);
-      else cell.textContent = value ?? "–";
-      row.append(cell);
-    });
-    body.append(row);
-  }
-  table.append(head, body);
-  wrap.append(table);
-  return wrap;
-}
-
-function formatDate(value) {
-  if (!value) return "–";
-  const date = new Date(value);
-  return Number.isNaN(date.valueOf()) ? value : new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
-}
-
-function formatValue(value, currency) {
-  return value == null ? "nicht angegeben" : new Intl.NumberFormat("de-DE", { style: "currency", currency: currency || "USD", maximumFractionDigits: 0 }).format(value);
 }
 
 function showError(error) {

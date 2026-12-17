@@ -1,7 +1,7 @@
 # Mein Briefing
 
 Privates, deutschsprachiges Nachrichtenbriefing auf Cloudflare Workers. Der Worker sammelt
-RSS-/JSON-Daten und Basketballergebnisse, speichert nur kurze Metadaten in D1 und lässt
+RSS-Daten, speichert nur kurze Metadaten in D1 und lässt
 Groq daraus quellengebundene Zusammenfassungen erstellen. Die Oberfläche ist ohne
 externes Tracking oder externe Schriftarten mobilfähig.
 
@@ -91,16 +91,9 @@ Bedarf saisonal anpassen.
 - Volltexte werden bewusst nicht gespeichert. Die Anwendung speichert Titel, kurze
   Teaser und selbst erzeugte Zusammenfassungen sowie Quelllinks.
 
-## Fragile Quellen
-
-OpenInsider, BaFin und CongressInvests liefern keine vertraglich stabile API. Fehler
-einer Quelle blockieren die übrigen Adapter nicht. BaFin-Tabellenkopf und OpenInsider-
-Zellreihen können sich ändern; passende Tests und Adapter müssen bei Formatänderungen
-aktualisiert werden.
-
 ## Plan B: GitHub Actions
 
 Falls die 10-ms-CPU-Grenze eines Workers nicht ausreicht, können die reinen Fetch-,
 Parser- und AI-Module in ein Node-basiertes Scheduled-Workflow übernommen werden.
-Das Workflow sollte ausschließlich Ergebnisse an einem neuen, mit `RUN_TOKEN`
+Das Workflow sollte ausschließlich Briefings an einem neuen, mit `RUN_TOKEN`
 geschützten Ingest-Endpunkt posten. Das Dashboard und D1 bleiben auf Cloudflare.

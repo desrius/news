@@ -1,12 +1,18 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseOpenInsider } from "../src/adapters";
 import { clusterItems, parseFeed, stripHtml, titleSimilarity } from "../src/parsing";
+import { SOURCES } from "../src/sources";
 import type { NewsItem } from "../src/types";
 
 const fixture = readFileSync("test/fixtures/rss.xml", "utf8");
 
 describe("feed parsing", () => {
+  it("uses only news feeds as sources", () => {
+    expect(SOURCES).not.toContainEqual(expect.objectContaining({ category: "scores" }));
+    expect(SOURCES).not.toContainEqual(expect.objectContaining({ category: "insider" }));
+    expect(SOURCES.every((source) => source.type === "rss" || source.type === "atom")).toBe(true);
+  });
+
   it("extracts valid RSS entries and normalizes teaser HTML", () => {
     const [item] = parseFeed(fixture, "test", "Testquelle", "politik-de", new Date("2025-12-13T00:00:00Z"));
     expect(item).toEqual({
@@ -19,7 +25,6 @@ describe("feed parsing", () => {
       publishedAt: "2025-12-12T08:00:00.000Z"
     });
   });
-
   it("strips HTML and truncates compact whitespace", () => {
     expect(stripHtml("<p>A&nbsp; &amp; <b>B</b></p>")).toBe("A & B");
   });
@@ -37,17 +42,5 @@ describe("title clustering", () => {
     const separate = item("Basketballteam gewinnt Pokal", "https://c.test/1");
     expect(titleSimilarity(first.title, duplicate.title)).toBeGreaterThanOrEqual(0.6);
     expect(clusterItems([first, duplicate, separate])).toHaveLength(2);
-  });
-});
-
-describe("insider adapter", () => {
-  it("reads purchase rows from the OpenInsider table shape", () => {
-    const html = `<table><tr>${[
-      "icon", "12/12/2025 10:00", "12/11/2025", "ACME", "Acme Corp", "Ada Beispiel",
-      "CEO", "D", "Purchase", "1.00", "100", "10,000", "$10,000", "direct"
-    ].map((value) => `<td>${value}</td>`).join("")}<td><a href="/filing/1">Filing</a></td></tr></table>`;
-    expect(parseOpenInsider(html)).toMatchObject([{
-      market: "US", ticker: "ACME", person: "Ada Beispiel", type: "buy", value: 10000
-    }]);
   });
 });
