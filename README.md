@@ -82,6 +82,9 @@ Bedarf saisonal anpassen.
 
 - Fetches laufen einzeln über die `fetch`-Queue. Fehler bleiben auf die jeweilige Quelle
   begrenzt und werden mit Status im `sources`-Datensatz erfasst.
+- Die Oberfläche zeigt die letzte vollständig abgeschlossene Ausgabe; während eines neuen
+  Laufs bleibt die vorherige Ausgabe sichtbar. Positive Nachrichten haben eine eigene
+  Kategorie; Wirtschaft umfasst zusätzliche Quellen für Europa, Deutschland und Litauen.
 - Kategorie-Zusammenfassungen werden um 65 Sekunden versetzt, um das Groq-Limit von
   8.000 Tokens pro Minute einzuhalten.
 - Bei 429 wird der vom Anbieter gelieferte Retry-Wert beachtet. Nach dem 120B-Modell
@@ -90,6 +93,8 @@ Bedarf saisonal anpassen.
   `wrangler d1 execute news --remote --command "SELECT * FROM runs..."` geprüft werden.
 - Volltexte werden bewusst nicht gespeichert. Die Anwendung speichert Titel, kurze
   Teaser und selbst erzeugte Zusammenfassungen sowie Quelllinks.
+- Nach Updates vor dem Deploy die ausstehenden D1-Migrationen anwenden. Neue Quellen und
+  Kategorien erscheinen nach dem nächsten erfolgreichen Lauf.
 
 ## Plan B: GitHub Actions
 

@@ -16,7 +16,8 @@ const CATEGORY_NAMES: Record<Category, string> = {
   "politik-de": "Politik in Deutschland",
   welt: "Welt",
   wirtschaft: "Wirtschaft und Märkte",
-  basketball: "Basketball"
+  basketball: "Basketball",
+  positiv: "Positive Nachrichten"
 };
 
 export function summaryPrompt(category: Category, items: NewsItem[]): string {
@@ -32,6 +33,8 @@ export function summaryPrompt(category: Category, items: NewsItem[]): string {
   return [
     `Kategorie: ${CATEGORY_NAMES[category]}.`,
     "Fasse die gelieferten Meldungen zu maximal sieben Themen zusammen.",
+    ...(category === "wirtschaft" ? ["Berücksichtige nach Möglichkeit Nachrichten aus Europa, Deutschland und Litauen; erfinde keine regionale Abdeckung."] : []),
+    ...(category === "positiv" ? ["Wähle nur tatsächlich positive Entwicklungen oder konstruktive Lösungen. Beschönige keine negativen Ereignisse; wenn keine passenden Meldungen vorliegen, gib ein leeres stories-Array zurück."] : []),
     "Sortiere nach Relevanz für einen Leser in Deutschland, der Politik, Wirtschaft, Basketball und Börse verfolgt.",
     "Erfinde keine Fakten, Datumsangaben oder Links. Nutze nur URLs und Aussagen aus den Eingabedaten.",
     "Markiere Kommentare und stark meinungsgeprägte Beiträge mit ist_meinung=true.",

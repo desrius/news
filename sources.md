@@ -23,6 +23,9 @@ Legend: ✅ works, ⚠️ works with caveats, ❌ not usable
 | Tagesschau Wirtschaft | https://www.tagesschau.de/wirtschaft/index~rss2.xml | RSS | ✅ |
 | Handelsblatt Top-Themen | https://www.handelsblatt.com/contentexport/feed/top-themen | RSS | ✅ (some articles paywalled; teaser is enough) |
 | CNBC Top News | https://www.cnbc.com/id/100003114/device/rss/rss.html | RSS | ✅ |
+| Google News Europa | https://news.google.com/rss/search?q=europa+wirtschaft&hl=de&gl=DE&ceid=DE:de | RSS | ✅ |
+| Google News Deutschland | https://news.google.com/rss/search?q=deutschland+wirtschaft&hl=de&gl=DE&ceid=DE:de | RSS | ✅ |
+| Google News Litauen | https://news.google.com/rss/search?q=lithuania+economy&hl=en&gl=LT&ceid=LT:en | RSS | ✅ (English; AI translates) |
 | finanzen.net | https://www.finanzen.net/rss/news | RSS | ❌ 403 bot protection |
 
 ## Basketball
@@ -33,6 +36,12 @@ Legend: ✅ works, ⚠️ works with caveats, ❌ not usable
 | ESPN NBA news | https://www.espn.com/espn/rss/nba/news | RSS | ✅ | |
 | Euroleague RSS | https://www.euroleaguebasketball.net/rss | RSS | ❌ 429 rate limited |
 | basketnews.com RSS | https://basketnews.com/rss/news.rss | — | ❌ Returns HTML, not RSS |
+
+## Positive news
+| Source | URL | Type | Status |
+|---|---|---|---|
+| Good News Network | https://www.goodnewsnetwork.org/feed/ | RSS | ✅ (English; AI translates) |
+| Google News Positive Nachrichten | https://news.google.com/rss/search?q=positive+nachrichten&hl=de&gl=DE&ceid=DE:de | RSS | ✅ (the summarizer filters for genuinely positive stories) |
 
 ## Fetch etiquette
 - User-Agent: `MeinBriefing/1.0 (+https://<your-domain>; <your-email>)`.

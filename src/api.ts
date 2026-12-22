@@ -14,7 +14,7 @@ export async function getDigestResponse(db: D1Database, date?: string, edition?:
     runId: results[0]?.runId ?? null,
     categories: Object.fromEntries(results.map((row) => [row.category, JSON.parse(row.json)])),
     availableDates: (await db.prepare(
-      "SELECT DISTINCT date(created_at) AS date FROM digests ORDER BY date DESC LIMIT 30"
+      "SELECT DISTINCT date(d.created_at) AS date FROM digests d JOIN runs r ON r.id = d.run_id WHERE d.category = 'top' AND r.status = 'complete' ORDER BY date DESC LIMIT 30"
     ).all<{ date: string }>()).results.map((row) => row.date)
   });
 }
@@ -23,22 +23,22 @@ export function buildDigestQuery(date?: string, edition?: string): { sql: string
   const bindings: string[] = [];
   let filter = "";
   if (date) {
-    filter += " AND date(created_at) = date(?)";
+    filter += " AND date(latest.created_at) = date(?)";
     bindings.push(date);
   }
   if (edition) {
-    filter += " AND edition = ?";
+    filter += " AND latest.edition = ?";
     bindings.push(edition);
   }
   return {
     sql: `
       SELECT d.run_id AS runId, d.created_at AS createdAt, d.edition, d.category, d.model, d.json
       FROM digests d
-      WHERE d.category IN ('top', 'politik-de', 'welt', 'wirtschaft', 'basketball')
-        AND d.run_id = (
+      WHERE d.run_id = (
           SELECT latest.run_id
           FROM digests latest
-          WHERE latest.category IN ('top', 'politik-de', 'welt', 'wirtschaft', 'basketball')${filter}
+          JOIN runs r ON r.id = latest.run_id
+          WHERE latest.category = 'top' AND r.status = 'complete'${filter}
           ORDER BY latest.created_at DESC
           LIMIT 1
         )

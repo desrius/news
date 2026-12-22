@@ -33,7 +33,11 @@ export async function fetchSource(env: Env, message: FetchMessage): Promise<void
     }
     await env.DB.batch([
       env.DB.prepare("UPDATE sources SET etag=?, last_modified=?, last_fetch_at=?, last_status='ok' WHERE id=?")
-        .bind(response.headers.get("etag"), response.headers.get("last-modified"), new Date().toISOString(), source.id),
+        .bind(
+          response.headers.get("etag") ?? (response.status === 304 ? state?.etag ?? null : null),
+          response.headers.get("last-modified") ?? (response.status === 304 ? state?.last_modified ?? null : null),
+          new Date().toISOString(), source.id
+        ),
       env.DB.prepare(
         "INSERT OR REPLACE INTO run_sources (run_id, source_id, status, completed_at) VALUES (?, ?, 'ok', ?)"
       ).bind(message.runId, source.id, new Date().toISOString())
@@ -74,7 +78,7 @@ async function enqueueSummaries(env: Env, runId: string): Promise<void> {
       { delaySeconds: index * 65 }
     );
   }
-  await env.SUMMARY_QUEUE.send({ kind: "finalize", runId } satisfies SummaryMessage, { delaySeconds: 300 });
+  await env.SUMMARY_QUEUE.send({ kind: "finalize", runId } satisfies SummaryMessage, { delaySeconds: NEWS_CATEGORIES.length * 65 });
 }
 
 export async function summarizeCategory(env: Env, message: Extract<SummaryMessage, { kind: "summarize" }>): Promise<void> {

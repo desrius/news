@@ -1,4 +1,4 @@
-export type Category = "politik-de" | "welt" | "wirtschaft" | "basketball";
+export type Category = "politik-de" | "welt" | "wirtschaft" | "basketball" | "positiv";
 export type SourceType = "rss" | "atom";
 
 export interface Source {

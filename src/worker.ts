@@ -63,7 +63,8 @@ export default {
         else if (body.kind === "summarize") await summarizeCategory(env, body);
         else if (body.kind === "finalize") await finalizeRun(env, body);
       } catch (error) {
-        if (batch.queue === "summarize") message.retry({ delaySeconds: aiRetryDelay(error) });
+        console.error("Queue message failed", message.body, error);
+        message.retry({ delaySeconds: aiRetryDelay(error) });
       }
     }
   }
