@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { validateDigest, validateDigestSources } from "../src/ai";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { generateDigest, validateDigest, validateDigestSources } from "../src/ai";
 
 describe("digest validation", () => {
   const valid = {
@@ -33,5 +33,21 @@ describe("digest validation", () => {
     const digest = validateDigest(valid);
     expect(() => validateDigestSources(digest, new Set(["https://trusted.example/story"])))
       .toThrow(/was not present in input/);
+  });
+});
+
+describe("AI provider fallback", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("continues to the smaller model when the primary model is rate limited", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response("rate limited", { status: 429 }))
+      .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: JSON.stringify({ stories: [] }) } }] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await generateDigest({ GROQ_API_KEY: "test" } as Env, "prompt");
+
+    expect(result).toEqual({ digest: { stories: [] }, model: "openai/gpt-oss-20b" });
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body)).model).toBe("openai/gpt-oss-20b");
   });
 });

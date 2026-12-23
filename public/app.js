@@ -33,8 +33,22 @@ document.querySelector("#latest-button").addEventListener("click", () => {
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
+  if (text !== undefined) node.textContent = plainText(text);
   return node;
+}
+
+function plainText(value) {
+  let decoded = String(value ?? "");
+  const decoder = document.createElement("textarea");
+  for (let pass = 0; pass < 2; pass++) {
+    decoder.innerHTML = decoded;
+    const next = decoder.value;
+    if (next === decoded) break;
+    decoded = next;
+  }
+  const documentFragment = new DOMParser().parseFromString(decoded, "text/html");
+  documentFragment.querySelectorAll("script, style").forEach((node) => node.remove());
+  return (documentFragment.body.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
 async function fetchJson(url) {
@@ -84,11 +98,11 @@ function renderStories(stories) {
     head.append(element("span", "importance", `${"●".repeat(story.wichtigkeit)}${"○".repeat(5 - story.wichtigkeit)}`));
     card.append(head, element("p", "summary", story.zusammenfassung));
     const why = element("p", "why");
-    why.append(element("strong", "", "Warum wichtig: "), document.createTextNode(story.warum_wichtig));
+    why.append(element("strong", "", "Warum wichtig: "), document.createTextNode(plainText(story.warum_wichtig)));
     card.append(why);
     const sources = element("div", "sources");
     for (const source of story.quellen) {
-      const link = element("a", "", source.name);
+      const link = element("a", "", plainText(source.name));
       const safeUrl = new URL(source.url, location.origin);
       if (!["http:", "https:"].includes(safeUrl.protocol)) continue;
       link.href = safeUrl.href;

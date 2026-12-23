@@ -59,11 +59,14 @@ export async function generateDigest(env: Env, prompt: string, allowedSourceUrls
       return { digest: validateDigestSources(validateDigest(JSON.parse(content)), allowedUrls), model };
     } catch (error) {
       lastError = error;
-      if (error instanceof AiClientError && error.status === 429) throw error;
     }
   }
   return requestWorkersAi(env, prompt, allowedUrls).catch((error) => {
-    throw new AggregateError([lastError, error], "Groq and Workers AI failed");
+    const details = [lastError, error]
+      .filter((candidate): candidate is Error => candidate instanceof Error)
+      .map((candidate) => candidate.message)
+      .join(" | ");
+    throw new AggregateError([lastError, error], `Groq and Workers AI failed: ${details}`);
   });
 }
 
@@ -96,13 +99,32 @@ async function requestGroq(env: Env, model: string, prompt: string, json: boolea
     })
   });
   if (!response.ok) {
-    const retryAfter = Number(response.headers.get("retry-after"));
-    throw new AiClientError(`Groq ${model} returned ${response.status}: ${await response.text()}`, response.status, Number.isFinite(retryAfter) ? retryAfter : undefined);
+    throw new AiClientError(
+      `Groq ${model} returned ${response.status}: ${await response.text()}`,
+      response.status,
+      retryAfterSeconds(response.headers)
+    );
   }
   const body = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
   const content = body.choices?.[0]?.message?.content;
   if (!content) throw new AiClientError(`Groq ${model} returned no content`);
   return content;
+}
+
+function retryAfterSeconds(headers: Headers): number | undefined {
+  const retryAfterMs = Number(headers.get("retry-after-ms"));
+  if (Number.isFinite(retryAfterMs) && retryAfterMs >= 0) return Math.ceil(retryAfterMs / 1000);
+  const retryAfter = headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds);
+    const date = Date.parse(retryAfter);
+    if (Number.isFinite(date)) return Math.max(0, Math.ceil((date - Date.now()) / 1000));
+  }
+  const resetTokens = headers.get("x-ratelimit-reset-tokens");
+  const duration = resetTokens?.match(/^([\d.]+)s$/);
+  if (duration) return Math.ceil(Number(duration[1]));
+  return undefined;
 }
 
 async function requestWorkersAi(env: Env, prompt: string, allowedUrls?: ReadonlySet<string>): Promise<{ digest: Digest; model: string }> {

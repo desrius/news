@@ -1,5 +1,13 @@
 import { getDigestResponse, json } from "./api";
-import { aiRetryDelay, fetchSource, finalizeRun, startRun, summarizeCategory } from "./pipeline";
+import {
+  aiRetryDelay,
+  fetchSource,
+  finalizeRun,
+  finishRunWithFallback,
+  startRun,
+  storeUnavailableSummary,
+  summarizeCategory
+} from "./pipeline";
 import type { FetchMessage, SummaryMessage } from "./types";
 import { AuthenticationError, createAuthVerifier } from "@desrius/auth-server";
 
@@ -57,13 +65,27 @@ export default {
 
   async queue(batch, env): Promise<void> {
     for (const message of batch.messages) {
+      const body = message.body as FetchMessage | SummaryMessage;
       try {
-        const body = message.body as FetchMessage | SummaryMessage;
         if (body.kind === "fetch") await fetchSource(env, body);
         else if (body.kind === "summarize") await summarizeCategory(env, body);
         else if (body.kind === "finalize") await finalizeRun(env, body);
       } catch (error) {
         console.error("Queue message failed", message.body, error);
+        if (
+          body.kind === "summarize" &&
+          message.attempts >= 4
+        ) {
+          await storeUnavailableSummary(env, body.runId, body.category, error);
+          continue;
+        }
+        if (
+          body.kind === "finalize" &&
+          message.attempts >= 4
+        ) {
+          await finishRunWithFallback(env, body.runId, error);
+          continue;
+        }
         message.retry({ delaySeconds: aiRetryDelay(error) });
       }
     }

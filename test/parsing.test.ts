@@ -28,6 +28,11 @@ describe("feed parsing", () => {
   it("strips HTML and truncates compact whitespace", () => {
     expect(stripHtml("<p>A&nbsp; &amp; <b>B</b></p>")).toBe("A & B");
   });
+  it("strips escaped Google-style RSS markup", () => {
+    const description = "&lt;a href=&quot;https://news.google.com/rss/articles/example&quot;&gt;Geschäft bleibt stabil&lt;/a&gt;&nbsp;&lt;font color=&quot;#6f6f6f&quot;&gt;Wirtschaftsblatt&lt;/font&gt;";
+    expect(stripHtml(description)).toBe("Geschäft bleibt stabil Wirtschaftsblatt");
+    expect(stripHtml(description.replaceAll("&lt;", "&amp;lt;").replaceAll("&gt;", "&amp;gt;"))).toBe("Geschäft bleibt stabil Wirtschaftsblatt");
+  });
 });
 
 describe("title clustering", () => {

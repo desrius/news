@@ -1,6 +1,7 @@
 import { parseSource } from "./adapters";
 import { AiClientError, generateDigest } from "./ai";
 import { persistAdapterResult, selectRecentItems } from "./db";
+import { clusterItems } from "./parsing";
 import { overviewPrompt, summaryPrompt } from "./prompts";
 import { NEWS_CATEGORIES, SOURCES, sourceById } from "./sources";
 import type { Category, Digest, FetchMessage, SummaryMessage } from "./types";
@@ -95,11 +96,24 @@ export async function finalizeRun(env: Env, message: Extract<SummaryMessage, { k
   ).bind(message.runId).all<{ category: Category; json: string }>();
   if (results.length < NEWS_CATEGORIES.length) {
     const attempt = (message.attempt ?? 0) + 1;
-    if (attempt > 6) throw new Error(`Run ${message.runId} is still missing category digests`);
-    await env.SUMMARY_QUEUE.send({ ...message, attempt } satisfies SummaryMessage, { delaySeconds: 90 });
-    return;
+    if (attempt <= 6) {
+      await env.SUMMARY_QUEUE.send({ ...message, attempt } satisfies SummaryMessage, { delaySeconds: 90 });
+      return;
+    }
+    const completed = new Set(results.map((result) => result.category));
+    const missing = NEWS_CATEGORIES.filter((category) => !completed.has(category));
+    for (const category of missing) {
+      await storeUnavailableDigest(env, message.runId, category, "Category summary did not finish after queue retries");
+    }
+    console.error("Run completed with unavailable categories", message.runId, missing);
   }
-  const categories = results.map((row) => ({ category: row.category, stories: (JSON.parse(row.json) as Digest).stories }));
+  const available = [...results];
+  for (const category of NEWS_CATEGORIES) {
+    if (!available.some((result) => result.category === category)) {
+      available.push({ category, json: JSON.stringify({ stories: [] }) });
+    }
+  }
+  const categories = available.map((row) => ({ category: row.category, stories: (JSON.parse(row.json) as Digest).stories }));
   const sourceUrls = categories.flatMap((category) => category.stories.flatMap((story) => story.quellen.map((source) => source.url)));
   const overview = await generateDigest(env, overviewPrompt(categories), sourceUrls);
   const edition = new Date().getUTCHours() < 12 ? "morgen" : "abend";
@@ -113,9 +127,62 @@ async function storeDigest(env: Env, runId: string, category: Category, digest: 
   await digestStatement(env.DB, runId, category, model, digest, edition).run();
 }
 
+export async function storeUnavailableSummary(
+  env: Env,
+  runId: string,
+  category: Category,
+  cause: unknown
+): Promise<void> {
+  const failure = errorMessage(cause);
+  const items = await selectRecentItems(env.DB, category, runId);
+  const digest: Digest = {
+    stories: clusterItems(items).slice(0, 7).map((group) => {
+      const lead = group[0];
+      return {
+        titel: lead.title,
+        zusammenfassung: lead.teaser || `${lead.sourceName} meldet: ${lead.title}`,
+        warum_wichtig: `Aktuelle Meldung von ${lead.sourceName}.`,
+        wichtigkeit: 3,
+        ist_meinung: false,
+        quellen: group.map((item) => ({ name: item.sourceName, url: item.url })).slice(0, 8)
+      };
+    })
+  };
+  await storeDigest(env, runId, category, digest, items.length ? "rss-fallback" : "unavailable");
+  console.error("Category summary unavailable", runId, category, failure);
+  await env.DB.prepare("UPDATE runs SET log_json=json_insert(log_json, '$[#]', ?) WHERE id=?")
+    .bind(JSON.stringify({ category, status: "unavailable", error: failure, at: new Date().toISOString() }), runId)
+    .run();
+}
+
+async function storeUnavailableDigest(env: Env, runId: string, category: Category, failure: string): Promise<void> {
+  console.error("Category summary unavailable", runId, category, failure);
+  await storeDigest(env, runId, category, { stories: [] }, "unavailable");
+}
+
+export async function finishRunWithFallback(env: Env, runId: string, cause: unknown): Promise<void> {
+  const { results } = await env.DB.prepare(
+    "SELECT category, json FROM digests WHERE run_id=? AND category != 'top' ORDER BY created_at"
+  ).bind(runId).all<{ category: Category; json: string }>();
+  const stories = results
+    .flatMap((row) => (JSON.parse(row.json) as Digest).stories[0] ?? [])
+    .filter((story) => story)
+    .slice(0, 5);
+  const edition = new Date().getUTCHours() < 12 ? "morgen" : "abend";
+  const failure = errorMessage(cause);
+  await digestStatement(env.DB, runId, "top", "rss-fallback", { stories }, edition).run();
+  await env.DB.prepare(
+    "UPDATE runs SET finished_at=?, status='complete', log_json=json_insert(log_json, '$[#]', ?) WHERE id=?"
+  ).bind(
+    new Date().toISOString(),
+    JSON.stringify({ status: "fallback-complete", error: failure, at: new Date().toISOString() }),
+    runId
+  ).run();
+}
+
 function digestStatement(db: D1Database, runId: string, category: string, model: string, value: unknown, edition: string): D1PreparedStatement {
   return db.prepare(
-    "INSERT INTO digests (run_id, created_at, edition, category, model, json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(run_id, category) DO UPDATE SET model=excluded.model, json=excluded.json"
+    "INSERT INTO digests (run_id, created_at, edition, category, model, json) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(run_id, category) DO UPDATE SET created_at=excluded.created_at, edition=excluded.edition, model=excluded.model, json=excluded.json"
   ).bind(runId, new Date().toISOString(), edition, category, model, JSON.stringify(value));
 }
 
@@ -123,4 +190,8 @@ export function aiRetryDelay(error: unknown): number {
   return error instanceof AiClientError && error.status === 429
     ? Math.max(60, error.retryAfter ?? 120)
     : 60;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message.slice(0, 300) : "unknown error";
 }

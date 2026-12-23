@@ -21,13 +21,17 @@ const CATEGORY_NAMES: Record<Category, string> = {
 };
 
 export function summaryPrompt(category: Category, items: NewsItem[]): string {
-  const grouped = clusterItems(items).slice(0, 12).map((group) => {
+  const grouped = clusterItems(items).slice(0, 10).map((group) => {
     const lead = group[0];
     return {
       titel: lead.title,
       veroeffentlicht: lead.publishedAt,
-      teaser: lead.teaser,
-      quellen: group.map((item) => ({ name: item.sourceName, url: item.url, titel: item.title }))
+      teaser: lead.teaser.slice(0, 220),
+      quellen: group.slice(0, 4).map((item) => ({
+        name: item.sourceName,
+        url: item.url,
+        titel: item.title.slice(0, 180)
+      }))
     };
   });
   return [
