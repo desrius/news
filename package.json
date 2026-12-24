@@ -21,7 +21,7 @@
   },
   "homepage": "https://github.com/desrius/news#readme",
   "dependencies": {
-    "@desrius/app-shell": "^0.1.4",
+    "@desrius/app-shell": "^0.1.5",
     "@desrius/auth-client": "^0.1.0",
     "@desrius/auth-server": "^0.1.0",
     "@desrius/design-tokens": "^0.1.0",
